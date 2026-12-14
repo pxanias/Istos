@@ -36,6 +36,23 @@
     </section>
     <section aria-labelledby="users-title">
       <h2 id="users-title">Πελάτες</h2>
+      <div class="user-controls">
+        <label for="user-search">Αναζήτηση</label>
+        <input id="user-search" type="search" placeholder="Όνομα, επώνυμο ή email" />
+        <label for="role-filter">Φίλτρο ρόλου</label>
+        <select id="role-filter">
+          <option value="all">Όλοι οι ρόλοι</option>
+          <option value="Admin">Admin</option>
+          <option value="User">User</option>
+        </select>
+        <label for="sort-by">Ταξινόμηση</label>
+        <select id="sort-by">
+          <option value="firstName">Όνομα</option>
+          <option value="email">Email</option>
+          <option value="registrationDate">Ημερομηνία εγγραφής</option>
+        </select>
+        <button id="sort-direction" type="button">Αύξουσα ↑</button>
+      </div>
       <table id="users-table"><thead><tr><th>Όνομα</th><th>Επώνυμο</th><th>Email</th><th>Ρόλος</th><th>Ημερομηνία εγγραφής</th><th>Ενέργειες</th></tr></thead><tbody id="users-table-body"></tbody></table>
     </section>
   </main>

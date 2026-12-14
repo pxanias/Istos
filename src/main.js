@@ -3,6 +3,11 @@ const form = document.querySelector("#user-form");
 const dateInput = document.querySelector("#registrationDate");
 const tableBody = document.querySelector("#users-table-body");
 const formMessage = document.querySelector("#form-message");
+const searchInput = document.querySelector("#user-search");
+const roleFilter = document.querySelector("#role-filter");
+const sortBy = document.querySelector("#sort-by");
+const sortDirection = document.querySelector("#sort-direction");
+let ascending = true;
 let editingUserId = null;
 
 // Το input type="date" περιμένει ημερομηνία σε μορφή YYYY-MM-DD.
@@ -117,6 +122,7 @@ function validateField(field) {
   if (!field.value) status.textContent = "";
   else if (field.validity.valid) status.textContent = "Έγκυρο";
   else status.textContent = field.validationMessage;
+  status.classList.toggle("is-valid", Boolean(field.value) && field.validity.valid);
 }
 
 for (const name of fields) {
@@ -128,20 +134,39 @@ for (const name of fields) {
   field.addEventListener("blur", () => validateField(field));
 }
 
+function getVisibleUsers() {
+  const keyword = searchInput.value.trim().toLocaleLowerCase("el");
+  const selectedRole = roleFilter.value;
+  const key = sortBy.value;
+
+  return userStore.users
+    .filter(user => {
+      const matchesSearch = [user.firstName, user.lastName, user.email]
+        .some(value => value.toLocaleLowerCase("el").includes(keyword));
+      const matchesRole = selectedRole === "all" || user.role === selectedRole;
+      return matchesSearch && matchesRole;
+    })
+    .sort((a, b) => {
+      const result = String(a[key]).localeCompare(String(b[key]), "el", { sensitivity: "base" });
+      return ascending ? result : -result;
+    });
+}
+
 function renderUsers() {
   tableBody.replaceChildren();
+  const visibleUsers = getVisibleUsers();
 
-  if (userStore.users.length === 0) {
+  if (visibleUsers.length === 0) {
     const row = document.createElement("tr");
     const cell = document.createElement("td");
     cell.colSpan = 6;
-    cell.textContent = "Δεν υπάρχουν καταχωρισμένοι πελάτες.";
+    cell.textContent = "Δεν βρέθηκαν χρήστες";
     row.append(cell);
     tableBody.append(row);
     return;
   }
 
-  for (const user of userStore.users) {
+  for (const user of visibleUsers) {
     const row = document.createElement("tr");
     const values = [user.firstName, user.lastName, user.email, user.role, user.registrationDate];
     for (const value of values) {
@@ -169,6 +194,15 @@ function renderUsers() {
   }
 }
 
+searchInput.addEventListener("input", renderUsers);
+roleFilter.addEventListener("change", renderUsers);
+sortBy.addEventListener("change", renderUsers);
+sortDirection.addEventListener("click", () => {
+  ascending = !ascending;
+  sortDirection.textContent = ascending ? "Αύξουσα ↑" : "Φθίνουσα ↓";
+  renderUsers();
+});
+
 function resetForm() {
   form.reset();
   editingUserId = null;
@@ -179,6 +213,7 @@ function resetForm() {
   for (const name of fields) {
     form.elements.namedItem(name).setCustomValidity("");
     statusElements.get(name).textContent = "";
+    statusElements.get(name).classList.remove("is-valid");
   }
 }
 
