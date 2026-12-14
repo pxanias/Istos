@@ -31,11 +31,12 @@
         <div><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required /></div>
         <div><label for="confirmPassword">Επιβεβαίωση password</label><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required /></div>
         <button type="submit">Προσθήκη πελάτη</button>
+        <p id="form-message" role="status" aria-live="polite"></p>
       </form>
     </section>
     <section aria-labelledby="users-title">
       <h2 id="users-title">Πελάτες</h2>
-      <p>Η λίστα πελατών θα εμφανιστεί εδώ.</p>
+      <table id="users-table"><thead><tr><th>Όνομα</th><th>Επώνυμο</th><th>Email</th><th>Ρόλος</th><th>Ημερομηνία εγγραφής</th><th>Ενέργειες</th></tr></thead><tbody id="users-table-body"></tbody></table>
     </section>
   </main>
   <footer><p>Εργασία 1 — Διαχείριση πελατών σούπερ μάρκετ</p></footer>

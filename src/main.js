@@ -1,32 +1,242 @@
-//TIP With Search Everywhere, you can find any action, file, or symbol in your project. Press <shortcut actionId="Shift"/> <shortcut actionId="Shift"/>, type in <b>terminal</b>, and press <shortcut actionId="EditorEnter"/>. Then run <shortcut raw="npm run dev"/> in the terminal and click the link in its output to open the app in the browser.
-export function setupCounter(element) {
-  //TIP Try <shortcut actionId="GotoDeclaration"/> on <shortcut raw="counter"/> to see its usages. You can also use this shortcut to jump to a declaration – try it on <shortcut raw="counter"/> on line 13.
-  let counter = 0;
+// AUEB-WEB-2026
+const form = document.querySelector("#user-form");
+const dateInput = document.querySelector("#registrationDate");
+const tableBody = document.querySelector("#users-table-body");
+const formMessage = document.querySelector("#form-message");
+let editingUserId = null;
 
-  const adjustCounterValue = value => {
-    if (value >= 100) return value - 100;
-    if (value <= -100) return value + 100;
-    return value;
-  };
+// Το input type="date" περιμένει ημερομηνία σε μορφή YYYY-MM-DD.
+const today = new Date();
+const localToday = new Date(today.getTime() - today.getTimezoneOffset() * 60_000)
+  .toISOString()
+  .slice(0, 10);
+dateInput.value = localToday;
 
-  const setCounter = value => {
-    counter = adjustCounterValue(value);
-    //TIP WebStorm has lots of inspections to help you catch issues in your project. It also has quick fixes to help you resolve them. Press <shortcut actionId="ShowIntentionActions"/> on <shortcut raw="text"/> and choose <b>Inline variable</b> to clean up the redundant code.
-    const text = `${counter}`;
-    element.innerHTML = text;
-  };
-
-  document.getElementById('increaseByOne').addEventListener('click', () => setCounter(counter + 1));
-  document.getElementById('decreaseByOne').addEventListener('click', () => setCounter(counter - 1));
-  document.getElementById('increaseByTwo').addEventListener('click', () => setCounter(counter + 2));
-  //TIP In the app running in the browser, you’ll find that clicking <b>-2</b> doesn't work. To fix that, rewrite it using the code from lines 19 - 21 as examples of the logic.
-  document.getElementById('decreaseByTwo')
-
-  //TIP Let’s see how to review and commit your changes. Press <shortcut actionId="GotoAction"/> and look for <b>commit</b>. Try checking the diff for a file – double-click main.js to do that.
-  setCounter(0);
+class User {
+  constructor({ firstName, lastName, email, role, registrationDate, password }) {
+    this.id = crypto.randomUUID();
+    this.firstName = firstName;
+    this.lastName = lastName;
+    this.email = email;
+    this.role = role;
+    this.registrationDate = registrationDate;
+    this.password = password;
+  }
 }
 
-//TIP To find text strings in your project, you can use the <shortcut actionId="FindInPath"/> shortcut. Press it and type in <b>counter</b> – you’ll get all matches in one place.
-setupCounter(document.getElementById('counter-value'));
+class UserStore {
+  constructor() {
+    try {
+      this.users = JSON.parse(localStorage.getItem("users") || "[]");
+    } catch {
+      this.users = [];
+    }
+  }
 
-//TIP There's much more in WebStorm to help you be more productive. Press <shortcut actionId="Shift"/> <shortcut actionId="Shift"/> and search for <b>Learn WebStorm</b> to open our learning hub with more things for you to try.
+  hasEmail(email, exceptId = null) {
+    return this.users.some(
+      user => user.id !== exceptId && user.email.toLowerCase() === email.toLowerCase()
+    );
+  }
+
+  add(user) {
+    if (this.hasEmail(user.email)) return false;
+    this.users.push(user);
+    this.save();
+    return true;
+  }
+
+  update(id, values) {
+    if (this.hasEmail(values.email, id)) return false;
+    const index = this.users.findIndex(user => user.id === id);
+    if (index === -1) return false;
+
+    const updates = { ...values };
+    delete updates.confirmPassword;
+    if (!updates.password) delete updates.password;
+    this.users[index] = { ...this.users[index], ...updates, id };
+    this.save();
+    return true;
+  }
+
+  delete(id) {
+    this.users = this.users.filter(user => user.id !== id);
+    this.save();
+  }
+
+  save() {
+    localStorage.setItem("users", JSON.stringify(this.users));
+  }
+}
+
+const userStore = new UserStore();
+const fields = ["firstName", "lastName", "email", "password", "confirmPassword"];
+const statusElements = new Map();
+
+for (const name of fields) {
+  const field = form.elements.namedItem(name);
+  const status = document.createElement("small");
+  status.setAttribute("aria-live", "polite");
+  field.insertAdjacentElement("afterend", status);
+  statusElements.set(name, status);
+}
+
+function validateField(field) {
+  field.setCustomValidity("");
+
+  if (field.name === "firstName" || field.name === "lastName") {
+    const greekUppercaseName = /^[Α-Ω]+(?:[ -][Α-Ω]+)*$/;
+    if (field.value && !greekUppercaseName.test(field.value)) {
+      field.setCustomValidity("Χρησιμοποίησε κεφαλαία ελληνικά χωρίς τόνους.");
+    }
+  }
+
+  if (field.name === "email" && field.value) {
+    if (userStore.hasEmail(field.value.trim(), editingUserId)) {
+      field.setCustomValidity("Υπάρχει ήδη χρήστης με αυτό το email.");
+    }
+  }
+
+  if (field.name === "password" && field.value) {
+    const hasLength = field.value.length >= 8;
+    const hasLetter = /[A-Za-zΑ-Ωα-ω]/.test(field.value);
+    const hasNumber = /[0-9]/.test(field.value);
+    const hasSymbol = /[!@#$%^&*]/.test(field.value);
+    if (!hasLength || !hasLetter || !hasNumber || !hasSymbol) {
+      field.setCustomValidity("Χρειάζονται 8+ χαρακτήρες, γράμμα, αριθμός και σύμβολο !@#$%^&*.");
+    }
+  }
+
+  if (field.name === "confirmPassword" && (field.value || form.elements.password.value)) {
+    if (field.value !== form.elements.password.value) {
+      field.setCustomValidity("Τα passwords δεν ταιριάζουν.");
+    }
+  }
+
+  const status = statusElements.get(field.name);
+  if (!field.value) status.textContent = "";
+  else if (field.validity.valid) status.textContent = "Έγκυρο";
+  else status.textContent = field.validationMessage;
+}
+
+for (const name of fields) {
+  const field = form.elements.namedItem(name);
+  field.addEventListener("input", () => {
+    validateField(field);
+    if (name === "password") validateField(form.elements.confirmPassword);
+  });
+  field.addEventListener("blur", () => validateField(field));
+}
+
+function renderUsers() {
+  tableBody.replaceChildren();
+
+  if (userStore.users.length === 0) {
+    const row = document.createElement("tr");
+    const cell = document.createElement("td");
+    cell.colSpan = 6;
+    cell.textContent = "Δεν υπάρχουν καταχωρισμένοι πελάτες.";
+    row.append(cell);
+    tableBody.append(row);
+    return;
+  }
+
+  for (const user of userStore.users) {
+    const row = document.createElement("tr");
+    const values = [user.firstName, user.lastName, user.email, user.role, user.registrationDate];
+    for (const value of values) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+
+    const actions = document.createElement("td");
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.dataset.action = "edit";
+    editButton.dataset.id = user.id;
+    editButton.textContent = "Επεξεργασία";
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.dataset.action = "delete";
+    deleteButton.dataset.id = user.id;
+    deleteButton.textContent = "Διαγραφή";
+
+    actions.append(editButton, deleteButton);
+    row.append(actions);
+    tableBody.append(row);
+  }
+}
+
+function resetForm() {
+  form.reset();
+  editingUserId = null;
+  dateInput.value = localToday;
+  form.elements.password.required = true;
+  form.elements.confirmPassword.required = true;
+  form.querySelector('button[type="submit"]').textContent = "Προσθήκη πελάτη";
+  for (const name of fields) {
+    form.elements.namedItem(name).setCustomValidity("");
+    statusElements.get(name).textContent = "";
+  }
+}
+
+tableBody.addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+
+  const user = userStore.users.find(item => item.id === button.dataset.id);
+  if (!user) return;
+
+  if (button.dataset.action === "edit") {
+    editingUserId = user.id;
+    for (const name of ["firstName", "lastName", "email", "role", "registrationDate"]) {
+      form.elements.namedItem(name).value = user[name];
+    }
+    // Κενό password στην επεξεργασία σημαίνει ότι διατηρείται το υπάρχον.
+    form.elements.password.value = "";
+    form.elements.confirmPassword.value = "";
+    form.elements.password.required = false;
+    form.elements.confirmPassword.required = false;
+    form.querySelector('button[type="submit"]').textContent = "Αποθήκευση αλλαγών";
+    formMessage.textContent = "Επεξεργάζεσαι τον πελάτη. Άφησε το password κενό για να διατηρηθεί.";
+    form.elements.firstName.focus();
+    return;
+  }
+
+  if (button.dataset.action === "delete" && confirm(`Να διαγραφεί ο πελάτης ${user.firstName} ${user.lastName};`)) {
+    userStore.delete(user.id);
+    if (editingUserId === user.id) resetForm();
+    renderUsers();
+    formMessage.textContent = "Ο πελάτης διαγράφηκε.";
+  }
+});
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  formMessage.textContent = "";
+  for (const name of fields) validateField(form.elements.namedItem(name));
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+
+  const values = Object.fromEntries(new FormData(form).entries());
+  const saved = editingUserId
+    ? userStore.update(editingUserId, values)
+    : userStore.add(new User(values));
+
+  if (!saved) {
+    form.elements.email.setCustomValidity("Υπάρχει ήδη χρήστης με αυτό το email.");
+    validateField(form.elements.email);
+    return;
+  }
+
+  renderUsers();
+  const wasEditing = Boolean(editingUserId);
+  resetForm();
+  formMessage.textContent = wasEditing ? "Οι αλλαγές αποθηκεύτηκαν." : "Ο πελάτης προστέθηκε.";
+});
+
+renderUsers();
