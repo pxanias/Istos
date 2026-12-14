@@ -1,40 +1,44 @@
+<!-- AUEB-WEB-2026 -->
 <!doctype html>
-<html lang="en">
+<html lang="el">
 <head>
   <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/webstorm-icon-logo.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WS playground</title>
-  <link rel="stylesheet" href="/style.css">
+  <title>Διαχείριση πελατών σούπερ μάρκετ</title>
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-<header class="logo">
-  <a href="https://www.jetbrains.com/webstorm/">
-    <img src="/webstorm-logo.svg" alt="WebStorm logo" width="344"
-         height="90">
-  </a>
-</header>
-<main id="app">
-  <h1 class="title">
-    Thank you for trying it out. <br /> Your first project is up and running
-    now.
-  </h1>
-  <section class="counter">
-    <div class="counter-info">
-      <p class="counter-text">Counter is</p>
-      <p class="counter-value" id="counter-value"></p>
-    </div>
-    <div class="counter-interaction">
-      <button id="increaseByOne" type="button">+1</button>
-      <button id="increaseByTwo" type="button">+2</button>
-      <button id="decreaseByOne" type="button">-1</button>
-      <button id="decreaseByTwo" type="button">-2</button>
-    </div>
-  </section>
-</main>
-<footer class="technologies">
-  <img src="/technologies.svg" alt="List of supported technologies">
-</footer>
-<script type="module" src="/src/main.js"></script>
+  <header>
+    <h1>Διαχείριση πελατών</h1>
+    <p>Πλατφόρμα πελατών σούπερ μάρκετ</p>
+  </header>
+  <main>
+    <section aria-labelledby="form-title">
+      <h2 id="form-title">Καταχώριση πελάτη</h2>
+      <form id="user-form">
+        <div><label for="firstName">Όνομα</label><input id="firstName" name="firstName" autocomplete="given-name" required /></div>
+        <div><label for="lastName">Επώνυμο</label><input id="lastName" name="lastName" autocomplete="family-name" required /></div>
+        <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required /></div>
+        <div>
+          <label for="role">Ρόλος</label>
+          <select id="role" name="role" required>
+            <option value="">Επίλεξε ρόλο</option>
+            <option value="Admin">Admin</option>
+            <option value="User">User</option>
+          </select>
+        </div>
+        <div><label for="registrationDate">Ημερομηνία εγγραφής</label><input id="registrationDate" name="registrationDate" type="date" required /></div>
+        <div><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required /></div>
+        <div><label for="confirmPassword">Επιβεβαίωση password</label><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required /></div>
+        <button type="submit">Προσθήκη πελάτη</button>
+      </form>
+    </section>
+    <section aria-labelledby="users-title">
+      <h2 id="users-title">Πελάτες</h2>
+      <p>Η λίστα πελατών θα εμφανιστεί εδώ.</p>
+    </section>
+  </main>
+  <footer><p>Εργασία 1 — Διαχείριση πελατών σούπερ μάρκετ</p></footer>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>
