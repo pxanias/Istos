@@ -7,8 +7,20 @@ const searchInput = document.querySelector("#user-search");
 const roleFilter = document.querySelector("#role-filter");
 const sortBy = document.querySelector("#sort-by");
 const sortDirection = document.querySelector("#sort-direction");
+const pagination = document.querySelector("#pagination");
+const prevPage = document.querySelector("#prev-page");
+const nextPage = document.querySelector("#next-page");
+const pageInfo = document.querySelector("#page-info");
+const undoBar = document.querySelector("#undo-bar");
+const undoText = document.querySelector("#undo-text");
+const undoButton = document.querySelector("#undo-button");
+const PAGE_SIZE = 10;
+const UNDO_SECONDS = 6;
 let ascending = true;
 let editingUserId = null;
+let currentPage = 1;
+let lastDeleted = null; // { user, index } για την αναίρεση διαγραφής
+let undoTimer = null;
 
 // Το input type="date" περιμένει ημερομηνία σε μορφή YYYY-MM-DD.
 const today = new Date();
@@ -64,9 +76,32 @@ class UserStore {
     return true;
   }
 
+  // Αναζήτηση με λέξη-κλειδί (όνομα, επώνυμο, email) και φίλτρο ρόλου.
+  search(keyword = "", role = "all") {
+    const term = keyword.trim().toLocaleLowerCase("el");
+    return this.users.filter(user => {
+      const matchesSearch = [user.firstName, user.lastName, user.email]
+        .some(value => value.toLocaleLowerCase("el").includes(term));
+      const matchesRole = role === "all" || user.role === role;
+      return matchesSearch && matchesRole;
+    });
+  }
+
+  // Επιστρέφει τον χρήστη και τη θέση του, ώστε να γίνεται αναίρεση.
   delete(id) {
-    this.users = this.users.filter(user => user.id !== id);
+    const index = this.users.findIndex(user => user.id === id);
+    if (index === -1) return null;
+    const [user] = this.users.splice(index, 1);
     this.save();
+    return { user, index };
+  }
+
+  // Επαναφέρει διαγραμμένο χρήστη στην αρχική του θέση.
+  restore(user, index) {
+    if (this.hasEmail(user.email)) return false;
+    this.users.splice(Math.min(index, this.users.length), 0, user);
+    this.save();
+    return true;
   }
 
   save() {
@@ -75,8 +110,25 @@ class UserStore {
 }
 
 const userStore = new UserStore();
-const fields = ["firstName", "lastName", "email", "password", "confirmPassword"];
+const fields = ["firstName", "lastName", "email", "role", "registrationDate", "password", "confirmPassword"];
 const statusElements = new Map();
+const passwordRules = {
+  length: value => value.length >= 8,
+  letter: value => /[A-Za-zΑ-Ωα-ω]/.test(value),
+  number: value => /[0-9]/.test(value),
+  symbol: value => /[!@#$%^&*]/.test(value)
+};
+const ruleItems = document.querySelectorAll("#password-rules li");
+
+// Ενημερώνει τις ενδείξεις ✔ / ✘ για κάθε κανόνα του password.
+function updatePasswordRules(value) {
+  for (const item of ruleItems) {
+    const passed = passwordRules[item.dataset.rule](value);
+    item.classList.toggle("passed", passed);
+    item.dataset.mark = passed ? "✔" : "✘";
+  }
+}
+updatePasswordRules("");
 
 for (const name of fields) {
   const field = form.elements.namedItem(name);
@@ -86,75 +138,88 @@ for (const name of fields) {
   statusElements.set(name, status);
 }
 
-function validateField(field) {
+// showEmpty: σε blur/submit δείχνει μήνυμα και για κενά υποχρεωτικά πεδία.
+function validateField(field, showEmpty = false) {
   field.setCustomValidity("");
+  const value = field.name === "password" || field.name === "confirmPassword"
+    ? field.value
+    : field.value.trim();
 
   if (field.name === "firstName" || field.name === "lastName") {
     const greekUppercaseName = /^[Α-Ω]+(?:[ -][Α-Ω]+)*$/;
-    if (field.value && !greekUppercaseName.test(field.value)) {
+    if (value && !greekUppercaseName.test(value)) {
       field.setCustomValidity("Χρησιμοποίησε κεφαλαία ελληνικά χωρίς τόνους.");
     }
   }
 
-  if (field.name === "email" && field.value) {
-    if (userStore.hasEmail(field.value.trim(), editingUserId)) {
+  if (field.name === "email" && value) {
+    if (field.validity.typeMismatch || field.validity.patternMismatch) {
+      field.setCustomValidity("Μη έγκυρη μορφή email (π.χ. onoma@domain.gr).");
+    } else if (userStore.hasEmail(value, editingUserId)) {
       field.setCustomValidity("Υπάρχει ήδη χρήστης με αυτό το email.");
     }
   }
 
-  if (field.name === "password" && field.value) {
-    const hasLength = field.value.length >= 8;
-    const hasLetter = /[A-Za-zΑ-Ωα-ω]/.test(field.value);
-    const hasNumber = /[0-9]/.test(field.value);
-    const hasSymbol = /[!@#$%^&*]/.test(field.value);
-    if (!hasLength || !hasLetter || !hasNumber || !hasSymbol) {
+  if (field.name === "password") {
+    updatePasswordRules(value);
+    if (value && !Object.values(passwordRules).every(rule => rule(value))) {
       field.setCustomValidity("Χρειάζονται 8+ χαρακτήρες, γράμμα, αριθμός και σύμβολο !@#$%^&*.");
     }
   }
 
-  if (field.name === "confirmPassword" && (field.value || form.elements.password.value)) {
-    if (field.value !== form.elements.password.value) {
+  if (field.name === "confirmPassword" && (value || form.elements.password.value)) {
+    if (value !== form.elements.password.value) {
       field.setCustomValidity("Τα passwords δεν ταιριάζουν.");
     }
   }
 
+  if (!value && field.required) field.setCustomValidity("Το πεδίο είναι υποχρεωτικό.");
+
   const status = statusElements.get(field.name);
-  if (!field.value) status.textContent = "";
-  else if (field.validity.valid) status.textContent = "Έγκυρο";
+  const valid = field.validity.valid;
+  if (!value && !(showEmpty && !valid)) status.textContent = "";
+  else if (valid) status.textContent = "Έγκυρο";
   else status.textContent = field.validationMessage;
-  status.classList.toggle("is-valid", Boolean(field.value) && field.validity.valid);
+  status.classList.toggle("is-valid", Boolean(value) && valid);
 }
 
 for (const name of fields) {
   const field = form.elements.namedItem(name);
-  field.addEventListener("input", () => {
+  const eventName = field.tagName === "SELECT" ? "change" : "input";
+  field.addEventListener(eventName, () => {
     validateField(field);
     if (name === "password") validateField(form.elements.confirmPassword);
   });
-  field.addEventListener("blur", () => validateField(field));
+  field.addEventListener("blur", () => validateField(field, true));
 }
 
 function getVisibleUsers() {
-  const keyword = searchInput.value.trim().toLocaleLowerCase("el");
-  const selectedRole = roleFilter.value;
   const key = sortBy.value;
 
-  return userStore.users
-    .filter(user => {
-      const matchesSearch = [user.firstName, user.lastName, user.email]
-        .some(value => value.toLocaleLowerCase("el").includes(keyword));
-      const matchesRole = selectedRole === "all" || user.role === selectedRole;
-      return matchesSearch && matchesRole;
-    })
+  return userStore.search(searchInput.value, roleFilter.value)
     .sort((a, b) => {
       const result = String(a[key]).localeCompare(String(b[key]), "el", { sensitivity: "base" });
       return ascending ? result : -result;
     });
 }
 
+const sortHeaders = document.querySelectorAll("#users-table th[data-sort]");
+
 function renderUsers() {
+  for (const th of sortHeaders) {
+    if (th.dataset.sort === sortBy.value) th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+    else th.removeAttribute("aria-sort");
+  }
   tableBody.replaceChildren();
   const visibleUsers = getVisibleUsers();
+
+  // Σελιδοποίηση: εφαρμόζεται μετά την αναζήτηση, το φίλτρο και την ταξινόμηση.
+  const totalPages = Math.max(1, Math.ceil(visibleUsers.length / PAGE_SIZE));
+  currentPage = Math.min(Math.max(currentPage, 1), totalPages);
+  pagination.hidden = totalPages <= 1;
+  pageInfo.textContent = `Σελίδα ${currentPage} από ${totalPages}`;
+  prevPage.disabled = currentPage === 1;
+  nextPage.disabled = currentPage === totalPages;
 
   if (visibleUsers.length === 0) {
     const row = document.createElement("tr");
@@ -166,7 +231,8 @@ function renderUsers() {
     return;
   }
 
-  for (const user of visibleUsers) {
+  const start = (currentPage - 1) * PAGE_SIZE;
+  for (const user of visibleUsers.slice(start, start + PAGE_SIZE)) {
     const row = document.createElement("tr");
     const values = [user.firstName, user.lastName, user.email, user.role, user.registrationDate];
     for (const value of values) {
@@ -194,14 +260,43 @@ function renderUsers() {
   }
 }
 
-searchInput.addEventListener("input", renderUsers);
-roleFilter.addEventListener("change", renderUsers);
-sortBy.addEventListener("change", renderUsers);
-sortDirection.addEventListener("click", () => {
-  ascending = !ascending;
-  sortDirection.textContent = ascending ? "Αύξουσα ↑" : "Φθίνουσα ↓";
+// Όταν αλλάζει η αναζήτηση, το φίλτρο ή η ταξινόμηση, επιστρέφουμε στην πρώτη σελίδα.
+function renderFromFirstPage() {
+  currentPage = 1;
+  renderUsers();
+}
+
+searchInput.addEventListener("input", renderFromFirstPage);
+roleFilter.addEventListener("change", renderFromFirstPage);
+sortBy.addEventListener("change", renderFromFirstPage);
+prevPage.addEventListener("click", () => {
+  currentPage--;
   renderUsers();
 });
+nextPage.addEventListener("click", () => {
+  currentPage++;
+  renderUsers();
+});
+
+function setDirection(isAscending) {
+  ascending = isAscending;
+  sortDirection.textContent = ascending ? "Αύξουσα ↑" : "Φθίνουσα ↓";
+  renderFromFirstPage();
+}
+
+sortDirection.addEventListener("click", () => setDirection(!ascending));
+
+// Κλικ στην επικεφαλίδα: ταξινόμηση με αυτή τη στήλη, δεύτερο κλικ αλλάζει κατεύθυνση.
+for (const th of sortHeaders) {
+  th.querySelector("button").addEventListener("click", () => {
+    if (sortBy.value === th.dataset.sort) {
+      setDirection(!ascending);
+    } else {
+      sortBy.value = th.dataset.sort;
+      setDirection(true);
+    }
+  });
+}
 
 function resetForm() {
   form.reset();
@@ -215,6 +310,7 @@ function resetForm() {
     statusElements.get(name).textContent = "";
     statusElements.get(name).classList.remove("is-valid");
   }
+  updatePasswordRules("");
 }
 
 tableBody.addEventListener("click", event => {
@@ -241,23 +337,50 @@ tableBody.addEventListener("click", event => {
   }
 
   if (button.dataset.action === "delete" && confirm(`Να διαγραφεί ο πελάτης ${user.firstName} ${user.lastName};`)) {
-    userStore.delete(user.id);
+    const deleted = userStore.delete(user.id);
     if (editingUserId === user.id) resetForm();
     renderUsers();
-    formMessage.textContent = "Ο πελάτης διαγράφηκε.";
+    if (deleted) showUndo(deleted);
   }
+});
+
+// Δείχνει για λίγα δευτερόλεπτα μήνυμα με κουμπί «Αναίρεση».
+function showUndo(deleted) {
+  lastDeleted = deleted;
+  undoText.textContent = `Ο πελάτης ${deleted.user.firstName} ${deleted.user.lastName} διαγράφηκε.`;
+  undoBar.hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndo, UNDO_SECONDS * 1000);
+}
+
+function hideUndo() {
+  clearTimeout(undoTimer);
+  undoBar.hidden = true;
+  lastDeleted = null;
+}
+
+undoButton.addEventListener("click", () => {
+  if (!lastDeleted) return;
+  const { user, index } = lastDeleted;
+  const restored = userStore.restore(user, index);
+  hideUndo();
+  renderUsers();
+  formMessage.textContent = restored
+    ? `Ο πελάτης ${user.firstName} ${user.lastName} επαναφέρθηκε.`
+    : "Δεν έγινε επαναφορά: υπάρχει ήδη χρήστης με αυτό το email.";
 });
 
 form.addEventListener("submit", event => {
   event.preventDefault();
   formMessage.textContent = "";
-  for (const name of fields) validateField(form.elements.namedItem(name));
+  for (const name of fields) validateField(form.elements.namedItem(name), true);
   if (!form.checkValidity()) {
     form.reportValidity();
     return;
   }
 
   const values = Object.fromEntries(new FormData(form).entries());
+  for (const name of ["firstName", "lastName", "email"]) values[name] = values[name].trim();
   const saved = editingUserId
     ? userStore.update(editingUserId, values)
     : userStore.add(new User(values));

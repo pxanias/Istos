@@ -16,9 +16,9 @@
     <section aria-labelledby="form-title">
       <h2 id="form-title">Καταχώριση πελάτη</h2>
       <form id="user-form">
-        <div><label for="firstName">Όνομα</label><input id="firstName" name="firstName" autocomplete="given-name" required /></div>
-        <div><label for="lastName">Επώνυμο</label><input id="lastName" name="lastName" autocomplete="family-name" required /></div>
-        <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required /></div>
+        <div><label for="firstName">Όνομα</label><input id="firstName" name="firstName" autocomplete="given-name" pattern="[Α-Ω]+(?:[ \-][Α-Ω]+)*" title="Κεφαλαία ελληνικά χωρίς τόνους, π.χ. ΓΕΩΡΓΙΟΣ ή ΑΝΝΑ-ΜΑΡΙΑ" required /></div>
+        <div><label for="lastName">Επώνυμο</label><input id="lastName" name="lastName" autocomplete="family-name" pattern="[Α-Ω]+(?:[ \-][Α-Ω]+)*" title="Κεφαλαία ελληνικά χωρίς τόνους, π.χ. ΠΑΠΑΔΟΠΟΥΛΟΣ" required /></div>
+        <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" pattern="[^@\s]+@[^@\s]+\.[^@\s]+" title="Μορφή όνομα@domain.gr" required /></div>
         <div>
           <label for="role">Ρόλος</label>
           <select id="role" name="role" required>
@@ -28,7 +28,16 @@
           </select>
         </div>
         <div><label for="registrationDate">Ημερομηνία εγγραφής</label><input id="registrationDate" name="registrationDate" type="date" required /></div>
-        <div><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" required /></div>
+        <div>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" pattern="(?=.*[A-Za-zΑ-Ωα-ω])(?=.*[0-9])(?=.*[!@#$%\^&*]).{8,}" aria-describedby="password-rules" required />
+          <ul id="password-rules" aria-live="polite">
+            <li data-rule="length">Τουλάχιστον 8 χαρακτήρες</li>
+            <li data-rule="letter">Τουλάχιστον ένα γράμμα</li>
+            <li data-rule="number">Τουλάχιστον ένας αριθμός</li>
+            <li data-rule="symbol">Τουλάχιστον ένα σύμβολο !@#$%^&amp;*</li>
+          </ul>
+        </div>
         <div><label for="confirmPassword">Επιβεβαίωση password</label><input id="confirmPassword" name="confirmPassword" type="password" autocomplete="new-password" required /></div>
         <button type="submit">Προσθήκη πελάτη</button>
         <p id="form-message" role="status" aria-live="polite"></p>
@@ -53,7 +62,16 @@
         </select>
         <button id="sort-direction" type="button">Αύξουσα ↑</button>
       </div>
-      <table id="users-table"><thead><tr><th>Όνομα</th><th>Επώνυμο</th><th>Email</th><th>Ρόλος</th><th>Ημερομηνία εγγραφής</th><th>Ενέργειες</th></tr></thead><tbody id="users-table-body"></tbody></table>
+      <table id="users-table"><thead><tr><th data-sort="firstName" aria-sort="ascending"><button type="button" class="sort-header">Όνομα</button></th><th>Επώνυμο</th><th data-sort="email"><button type="button" class="sort-header">Email</button></th><th>Ρόλος</th><th data-sort="registrationDate"><button type="button" class="sort-header">Ημερομηνία εγγραφής</button></th><th>Ενέργειες</th></tr></thead><tbody id="users-table-body"></tbody></table>
+      <nav id="pagination" class="pagination" aria-label="Σελιδοποίηση" hidden>
+        <button id="prev-page" type="button">‹ Προηγούμενη</button>
+        <span id="page-info" aria-live="polite"></span>
+        <button id="next-page" type="button">Επόμενη ›</button>
+      </nav>
+      <div id="undo-bar" class="undo-bar" role="status" hidden>
+        <span id="undo-text"></span>
+        <button id="undo-button" type="button">Αναίρεση</button>
+      </div>
     </section>
   </main>
   <footer><p>Εργασία 1 — Διαχείριση πελατών σούπερ μάρκετ</p></footer>

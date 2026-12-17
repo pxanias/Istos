@@ -184,6 +184,12 @@ footer {
     grid-column: 1 / -1;
     justify-self: start;
   }
+
+  /* Ο πίνακας κυλάει μόνος του, ώστε να μην κυλάει οριζόντια όλη η σελίδα. */
+  #users-table {
+    display: block;
+    overflow-x: auto;
+  }
 }
 
 @media (max-width: 560px) {
@@ -220,4 +226,95 @@ footer {
 
 small.is-valid {
   color: #176b45;
+}
+
+#password-rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8rem;
+  color: #a43828;
+}
+
+#password-rules li::before {
+  content: attr(data-mark);
+  display: inline-block;
+  width: 1.2em;
+  font-weight: 700;
+}
+
+#password-rules li.passed {
+  color: #176b45;
+}
+
+.sort-header {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.sort-header:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+th[aria-sort="ascending"] .sort-header::after {
+  content: " ↑";
+}
+
+th[aria-sort="descending"] .sort-header::after {
+  content: " ↓";
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.pagination button:disabled {
+  border-color: #bccdc0;
+  background: #e4ece6;
+  color: #7a8a80;
+  cursor: not-allowed;
+}
+
+.undo-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  padding: 0.6rem 0.6rem 0.6rem 1rem;
+  border-radius: 10px;
+  background: #17231d;
+  color: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 20%);
+  transform: translateX(-50%);
+}
+
+.undo-bar button {
+  flex-shrink: 0;
+  border-color: #9bd6b3;
+  background: #9bd6b3;
+  color: #17231d;
+}
+
+.undo-bar button:hover {
+  background: #bde6cd;
 }
